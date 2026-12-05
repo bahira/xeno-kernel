@@ -108,12 +108,25 @@ XENO: done
 ```
 
 Everything functional matches the README (bit-exact decode, `bad=0` for both
-paths; ticks differ because TCG timing is host-dependent). One real anomaly:
-the committed `kernel_xeno.efi` prints `expected 0.0000000000006f4`, while the
-README log and the current `khex` in `xeno_k.c` both give
-`00000000000006f4` -- the committed binary is stale relative to the source.
-It cannot be rebuilt here because `blob.asm` incbins `big.xnch` and `big.src`,
-which are not in this repository.
+paths; ticks differ because TCG timing is host-dependent).
+
+One anomaly was investigated: a boot printed
+`expected 0.0000000000006f4` instead of `00000000000006f4`. It is **not** a
+stale binary: re-booting the same committed `kernel_xeno.efi` several times
+shows the extra `.` at random positions (`decoded 000...06f4`, `ex.pected ...`,
+`decoded 0.000...6f4`), so it is a nondeterministic single-character glitch of
+the serial output under QEMU `-nographic`, not a formatting bug in `khex` and
+not a source mismatch. The kernel-side `MATCH bit-exact` result does not depend
+on those characters.
+
+I also rebuilt the EFI from source in a scratch tree (regenerating
+`big.src`/`big.xnch` with the xeno CLI, since they are absent from the repo):
+`nasm -f win64` on `blob.asm` and the generated `kernel_pe.asm`,
+`gcc -ffreestanding ... -c xeno_k.c`, then MinGW `ld -N -e entry --subsystem 10`.
+It boots with `expected 00000000000006f4`, `MATCH bit-exact`, eager/lazy
+`bad=0` and `qemu exit=3`, which confirms the source is consistent. The
+rebuilt binary is not committed because it embeds regenerated chunk data, not
+the original one.
 
 ## License
 
