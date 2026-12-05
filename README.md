@@ -85,9 +85,35 @@ Time tracks the bytes actually decoded, which is the point of a lazy VFS.
 - `xeno_k.c` compiles freestanding:
   `gcc -ffreestanding -fno-stack-protector -fno-builtin -c xeno_k.c -I ../xeno/core`
   exits 0.
-- **Booting is blocked here**: neither QEMU nor OVMF is installed, and `nasm` is
-  missing, so `kernel_xeno.efi` cannot be run nor the assembly rebuilt on this
-  machine.
+
+Boot re-run in WSL Ubuntu (root): `apt install qemu-system-x86 ovmf nasm`
+(QEMU 8.2.2, NASM 2.16.01), ESP with `EFI/BOOT/BOOTX64.EFI = kernel_xeno.efi`,
+OVMF 4M code + vars, `-machine q35 -m 256 -cpu max -device
+isa-debug-exit,iobase=0x501,iosize=0x04 -no-reboot -net none`. It boots and
+exits with the expected `qemu exit=3`:
+
+```
+XENO kernel: UEFI entry
+XENO kernel: boot services exited
+XENO kernel: paging OK (new CR3, identity map at 0x800000000000)
+XENO kernel: interrupts on, hlt loop
+XENO: container 0000000000000078 bytes, decoding...
+XENO: decoded 00000000000006f4 bytes, expected 0.0000000000006f4
+XENO: MATCH bit-exact with the original
+XENO bench: 1000 decodes, 28 ticks (10 ms each) = 280 us/decode
+XENO chunks: 64 x 16384 bytes, container 89781
+  eager: 1048576 bytes, 15 ticks, bad=0
+  lazy : 1572864 bytes (16 chunks x 6 passes), 24 ticks, bad=0
+XENO: done
+```
+
+Everything functional matches the README (bit-exact decode, `bad=0` for both
+paths; ticks differ because TCG timing is host-dependent). One real anomaly:
+the committed `kernel_xeno.efi` prints `expected 0.0000000000006f4`, while the
+README log and the current `khex` in `xeno_k.c` both give
+`00000000000006f4` -- the committed binary is stale relative to the source.
+It cannot be rebuilt here because `blob.asm` incbins `big.xnch` and `big.src`,
+which are not in this repository.
 
 ## License
 
