@@ -76,6 +76,19 @@ Time tracks the bytes actually decoded, which is the point of a lazy VFS.
 - Verified under QEMU/OVMF, **not on physical hardware**.
 - Timings are TCG emulation, not silicon.
 
+## Verified here (Windows, MinGW gcc 15.2)
+
+- `bench_host.c` builds against `core/xeno_core.h` (`-I ../xeno/core`) and runs:
+  `native: 20000 decodes of 120 bytes -> 47165 ns/decode, 36.0 MiB/s (out 1780)`.
+  The README reports 27.5 us / 62 MiB/s for the author's machine; this run is
+  slower, so only the decode count and output size are comparable.
+- `xeno_k.c` compiles freestanding:
+  `gcc -ffreestanding -fno-stack-protector -fno-builtin -c xeno_k.c -I ../xeno/core`
+  exits 0.
+- **Booting is blocked here**: neither QEMU nor OVMF is installed, and `nasm` is
+  missing, so `kernel_xeno.efi` cannot be run nor the assembly rebuilt on this
+  machine.
+
 ## License
 
 MIT.
