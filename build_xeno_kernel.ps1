@@ -5,8 +5,12 @@ $nasm = "C:\Program Files\NASM\nasm.exe"
 $ld = "C:\ProgramData\mingw64\mingw64\bin\ld.exe"
 Set-Location $PSScriptRoot
 
+# Locate the XENO core header and the CLI whatever the checkout layout is.
+$core = if (Test-Path ..\..\core\xeno_core.h) { "..\..\core" } elseif (Test-Path ..\xeno\core\xeno_core.h) { "..\xeno\core" } else { "..\..\core" }
+$xenoCli = @("..\..\bin\xeno.exe", "..\..\..\XENO-2765\bin\xeno.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+
 # 1. real XN27 container from payload.txt
-if (-not (Test-Path payload.xn27)) { & ..\..\bin\xeno.exe c payload.txt payload.xn27 }
+if (-not (Test-Path payload.xn27)) { & $xenoCli c payload.txt payload.xn27 }
 
 # 2. blob: compressed container + original for verification
 & $nasm -f win64 blob.asm -o blob.obj
@@ -21,7 +25,7 @@ Set-Content kernel_pe.asm ("bits 64`ndefault rel`nglobal entry`nsection .text`n"
 
 # 4. the codec module (real xeno_core.h, freestanding runtime)
 & gcc -O2 -mavx2 -mbmi2 -mfma -ffreestanding -fno-stack-protector -mno-red-zone `
-      -fno-asynchronous-unwind-tables -I ..\..\core -c xeno_k.c -o xeno_k.obj
+      -fno-asynchronous-unwind-tables -I $core -c xeno_k.c -o xeno_k.obj
 
 # 5. link a PE EFI application
 $lg = (& gcc -print-libgcc-file-name).Trim()

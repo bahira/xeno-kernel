@@ -13,7 +13,7 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-XENO = os.path.join(HERE, "..", "..", "bin", "xeno.exe")
+XENO = os.environ.get("XENO_EXE") or os.path.join(HERE, "..", "..", "bin", "xeno.exe")
 N = 64
 CS = 16384
 

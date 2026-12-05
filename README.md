@@ -98,12 +98,12 @@ XENO kernel: boot services exited
 XENO kernel: paging OK (new CR3, identity map at 0x800000000000)
 XENO kernel: interrupts on, hlt loop
 XENO: container 0000000000000078 bytes, decoding...
-XENO: decoded 00000000000006f4 bytes, expected 0.0000000000006f4
+XENO: decoded 00000000000006f4 bytes, expected 00000000000006f4
 XENO: MATCH bit-exact with the original
-XENO bench: 1000 decodes, 28 ticks (10 ms each) = 280 us/decode
+XENO bench: 1000 decodes, 24 ticks (10 ms each) = 240 us/decode
 XENO chunks: 64 x 16384 bytes, container 89781
-  eager: 1048576 bytes, 15 ticks, bad=0
-  lazy : 1572864 bytes (16 chunks x 6 passes), 24 ticks, bad=0
+  eager: 1048576 bytes, 12 ticks, bad=0
+  lazy : 1572864 bytes (16 chunks x 6 passes), 14 ticks, bad=0
 XENO: done
 ```
 
@@ -119,14 +119,18 @@ the serial output under QEMU `-nographic`, not a formatting bug in `khex` and
 not a source mismatch. The kernel-side `MATCH bit-exact` result does not depend
 on those characters.
 
-I also rebuilt the EFI from source in a scratch tree (regenerating
-`big.src`/`big.xnch` with the xeno CLI, since they are absent from the repo):
-`nasm -f win64` on `blob.asm` and the generated `kernel_pe.asm`,
-`gcc -ffreestanding ... -c xeno_k.c`, then MinGW `ld -N -e entry --subsystem 10`.
-It boots with `expected 00000000000006f4`, `MATCH bit-exact`, eager/lazy
-`bad=0` and `qemu exit=3`, which confirms the source is consistent. The
-rebuilt binary is not committed because it embeds regenerated chunk data, not
-the original one.
+The `kernel_xeno.efi` in this repo **was rebuilt and replaced** from source:
+
+- `gen_chunks.py` regenerates `big.src` (1,048,576 B of deterministic text) and
+  `big.xnch` (89,781 B, 64 x 16 KiB chunks) with the xeno CLI. Both files are now
+  committed, so the build no longer needs the CLI for the chunked demo.
+- `build_xeno_kernel.ps1` runs `nasm -f win64` on `blob.asm` and on the
+  generated `kernel_pe.asm`, `gcc -ffreestanding ... -c xeno_k.c`, then MinGW
+  `ld -N -e entry --subsystem 10`. The script now locates the XENO core header
+  and the CLI whatever the checkout layout is.
+- The rebuilt image (1,319,114 B, same size as before, different PE timestamp)
+  boots under QEMU/OVMF with `MATCH bit-exact`, eager/lazy `bad=0`, and the log
+  above. It is committed as the new `kernel_xeno.efi`.
 
 ## License
 
