@@ -176,3 +176,13 @@ Merged in [PR #1](https://github.com/bahira/xeno-kernel/pull/1) (`83d6ed9`, host
 ## License
 
 MIT.
+
+## S8 Rebuilt `kernel_xeno.efi` & Automated QEMU/OVMF CI (`2026-12-21`)
+
+Added [`build_xeno_kernel.sh`](build_xeno_kernel.sh) and the `qemu-uefi-boot` job in [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+Rebuilt **`kernel_xeno.efi`** (`1 315 620 B`, SHA-256 `a8993201f53f3475d07790ead7c5fb8d413b2a5c3b3dc59180cad07376986bc3`) with the `sti`/`bench=1` race fix and booted headless in `qemu-system-x86_64 8.2.2` + `OVMF`:
+- Exact serial output: `XENO: decoded 00000000000006f4 bytes, expected 00000000000006f4` (**no stray `.` dots**)
+- `XENO: MATCH bit-exact with the original`
+- `XENO bench: 1000 decodes, 11 ticks (10 ms each) = 110 us/decode` (down from 24 ticks / 240 us)
+- `eager: 1048576 bytes, 7 ticks, bad=0` · `lazy : 1572864 bytes (16 chunks x 6 passes), 10 ticks, bad=0`
+- **QEMU exit code: `3`** (`isa-debug-exit`)

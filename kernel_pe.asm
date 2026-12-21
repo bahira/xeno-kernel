@@ -57,7 +57,6 @@ entry:
     call vga_init
     lea r9, [rel msg_alive]
     call serial_puts
-    sti
 %ifdef XENO_C
     extern xeno_run
     sub rsp, 40
@@ -66,6 +65,8 @@ entry:
     mov dx, 0x501
     mov al, 1
     out dx, al
+%else
+    sti
 %endif
 .loop:
     hlt
@@ -470,4 +471,3 @@ align 4096, db 0
 pml4_new: times 4096 db 0
 pdpt_new: times 4096 db 0
 pd_new:   times 4096 db 0
-
