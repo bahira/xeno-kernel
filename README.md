@@ -110,27 +110,26 @@ XENO: done
 Everything functional matches the README (bit-exact decode, `bad=0` for both
 paths; ticks differ because TCG timing is host-dependent).
 
-One anomaly was investigated: a boot printed
-`expected 0.0000000000006f4` instead of `00000000000006f4`. It is **not** a
-stale binary: re-booting the same committed `kernel_xeno.efi` several times
-shows the extra `.` at random positions (`decoded 000...06f4`, `ex.pected ...`,
-`decoded 0.000...6f4`), so it is a nondeterministic single-character glitch of
-the serial output under QEMU `-nographic`, not a formatting bug in `khex` and
-not a source mismatch. The kernel-side `MATCH bit-exact` result does not depend
-on those characters.
+One anomaly was investigated and its root cause fixed on branch `fix/bounds-and-sti-order`:
+a boot printed `expected 0.0000000000006f4` (or `ex.pected ...`) instead of
+`00000000000006f4`. This was **not** a QEMU `-nographic` serial glitch — it was a
+real **interrupt race condition** in `kernel.asm`: `sti` enabled the PIT timer
+interrupt (`isr_timer`, 100 Hz) *before* `xeno_run()` set `bench = 1`, so
+`isr_timer` interleaved `.` characters onto COM1 right inside `kputs()` (and could
+also trigger `isa-debug-exit` at 30 ticks). `kernel.asm` now keeps interrupts
+disabled on the `XENO_C` path, and `xeno_run()` sets `bench = 1` *before* executing
+`sti` (so `ticks` still advances for timing while serial dots stay suppressed).
 
-The `kernel_xeno.efi` in this repo **was rebuilt and replaced** from source:
+Additional hardening applied on `fix/bounds-and-sti-order`:
+- `xeno_k.c`: overflow- and bounds-checked bump `malloc()` (`1 MiB` arena, returns
+  `NULL` instead of corrupting `.bss`), plus header/table/chunk/offset bounds
+  validation in `xeno_chunks()` (against `chunk_end - chunk_start`, `sizeof(outbuf)`,
+  and `bsrc_end - bsrc_start` via `uintptr_t`).
+- `bench_host.c`: added missing `#include <stdlib.h>` for `atoi`.
 
-- `gen_chunks.py` regenerates `big.src` (1,048,576 B of deterministic text) and
-  `big.xnch` (89,781 B, 64 x 16 KiB chunks) with the xeno CLI. Both files are now
-  committed, so the build no longer needs the CLI for the chunked demo.
-- `build_xeno_kernel.ps1` runs `nasm -f win64` on `blob.asm` and on the
-  generated `kernel_pe.asm`, `gcc -ffreestanding ... -c xeno_k.c`, then MinGW
-  `ld -N -e entry --subsystem 10`. The script now locates the XENO core header
-  and the CLI whatever the checkout layout is.
-- The rebuilt image (1,319,114 B, same size as before, different PE timestamp)
-  boots under QEMU/OVMF with `MATCH bit-exact`, eager/lazy `bad=0`, and the log
-  above. It is committed as the new `kernel_xeno.efi`.
+Note: the committed `kernel_xeno.efi` (1,319,114 B) is the previously built PE32+
+image from `build_xeno_kernel.ps1` (`nasm -f win64`, MinGW `gcc`/`ld`); it has not
+been rebuilt on Linux hosts lacking `nasm`, MinGW `ld`, and QEMU+OVMF.
 
 ## License
 

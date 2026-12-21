@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  host-build-and-bench:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout xeno-kernel
+        uses: actions/checkout@v5
+        with:
+          path: xeno-kernel
+
+      - name: Checkout bahira/xeno (for core/xeno_core.h)
+        uses: actions/checkout@v5
+        with:
+          repository: bahira/xeno
+          ref: main
+          path: xeno
+          sparse-checkout: |
+            core/xeno_core.h
+
+      - name: Compile xeno_k.c freestanding (AVX2+BMI2)
+        working-directory: xeno-kernel
+        run: |
+          gcc -O3 -mavx2 -mbmi2 -ffreestanding -fno-stack-protector -fno-builtin \
+              -Wall -Wextra -c xeno_k.c -I ../xeno/core -o /tmp/xeno_k.o
+
+      - name: Compile and run bench_host.c on payload.xn27
+        working-directory: xeno-kernel
+        run: |
+          gcc -O3 -mavx2 -mbmi2 -Wall -Wextra bench_host.c -I ../xeno/core -o /tmp/bench_host -lm
+          /tmp/bench_host payload.xn27 20000
+
+      - name: Note QEMU/OVMF availability
+        working-directory: xeno-kernel
+        run: |
+          if command -v nasm >/dev/null 2>&1 && command -v qemu-system-x86_64 >/dev/null 2>&1; then
+            echo "nasm and qemu-system-x86_64 detected (full UEFI image rebuild/boot supported locally)."
+          else
+            echo "::notice::nasm/qemu-system-x86_64 not preinstalled; UEFI boot verification skipped in this host-build job."
+          fi
