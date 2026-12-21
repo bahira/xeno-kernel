@@ -1,6 +1,7 @@
 // bench_host.c - native Windows timing of xeno_decompress_auto on payload.xn27
 #include <stdio.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include "xeno_core.h"

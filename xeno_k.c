@@ -37,7 +37,9 @@ void *memmove(void *d, const void *s, size_t n) {
 static unsigned char arena[1 << 20];
 static size_t arena_off;
 void *malloc(size_t n) {
-    n = (n + 15) & ~(size_t)15;
+    if (n > (size_t)-1 - 15u) return NULL;
+    n = (n + 15u) & ~(size_t)15u;
+    if (n > sizeof(arena) - arena_off) return NULL;
     void *p = arena + arena_off;
     arena_off += n;
     return p;
@@ -83,18 +85,34 @@ static int kmemcmp(const void *a, const void *b, size_t n) {
 }
 
 static void xeno_chunks(void) {
+    if ((uintptr_t)chunk_end <= (uintptr_t)chunk_start || (uintptr_t)bsrc_end < (uintptr_t)bsrc_start) {
+        kputs("XENO chunks: invalid bounds\r\n");
+        return;
+    }
+    size_t total = (size_t)(chunk_end - chunk_start);
+    size_t bsrc_len = (size_t)(bsrc_end - bsrc_start);
+    if (total < 12u) {
+        kputs("XENO chunks: truncated header\r\n");
+        return;
+    }
     const unsigned char *p = chunk_start;
     unsigned n = rd32(p + 4), cs = rd32(p + 8);
+    if (n == 0 || cs == 0 || cs > sizeof(outbuf) || n > (total - 12u) / 8u || cs > bsrc_len / n) {
+        kputs("XENO chunks: invalid table or chunk size\r\n");
+        return;
+    }
     const unsigned char *tab = p + 12;
-    const unsigned char *data = tab + 8u * n;
+    size_t data_len = total - 12u - 8u * (size_t)n;
+    const unsigned char *data = tab + 8u * (size_t)n;
 
-    unsigned off = 0;
+    size_t off = 0;
     size_t tot = 0;
     int bad = 0;
     unsigned long long t0 = ticks;
     for (unsigned i = 0; i < n; i++) {
         arena_off = 0;
-        unsigned clen = rd32(tab + 8 * i);
+        unsigned clen = rd32(tab + 8u * i);
+        if (clen > data_len - off) { bad++; break; }
         size_t o = xeno_decompress_auto(data + off, clen, outbuf);
         tot += o;
         if (o != cs || kmemcmp(outbuf, bsrc_start + (size_t)i * cs, cs) != 0) bad++;
@@ -109,10 +127,17 @@ static void xeno_chunks(void) {
     for (unsigned r = 0; r < RL; r++)
         for (unsigned k = 0; k < K; k++) {
             unsigned i = (k * 2654435761u) % n;
-            unsigned o2 = 0;
-            for (unsigned j = 0; j < i; j++) o2 += rd32(tab + 8 * j);
+            size_t o2 = 0;
+            int oob = 0;
+            for (unsigned j = 0; j < i; j++) {
+                unsigned jl = rd32(tab + 8u * j);
+                if (jl > data_len - o2) { oob = 1; break; }
+                o2 += jl;
+            }
+            unsigned clen = rd32(tab + 8u * i);
+            if (oob || clen > data_len - o2) { bad2++; continue; }
             arena_off = 0;
-            size_t o = xeno_decompress_auto(data + o2, rd32(tab + 8 * i), outbuf);
+            size_t o = xeno_decompress_auto(data + o2, clen, outbuf);
             tot2 += o;
             if (o != cs || kmemcmp(outbuf, bsrc_start + (size_t)i * cs, cs) != 0) bad2++;
         }
@@ -144,6 +169,10 @@ static void xeno_chunks(void) {
 }
 
 void xeno_run(void) {
+    /* Suppress PIT serial dots and early debug-exit before enabling interrupts */
+    bench = 1;
+    __asm__ volatile("sti");
+
     size_t clen = (size_t)(blob_end - blob_start);
     size_t olen = (size_t)(orig_end - orig_start);
     kputs("XENO: container ");
@@ -161,7 +190,6 @@ void xeno_run(void) {
         kputs("XENO: MISMATCH\r\n");
 
     const int N = 1000;
-    bench = 1;                       // stop the timer from printing / exiting
     unsigned long long t0 = ticks;
     for (int i = 0; i < N; i++) { arena_off = 0; xeno_decompress_auto(blob_start, clen, outbuf); }
     unsigned long long t1 = ticks;
