@@ -35,11 +35,53 @@ jobs:
           gcc -O3 -mavx2 -mbmi2 -Wall -Wextra bench_host.c -I ../xeno/core -o /tmp/bench_host -lm
           /tmp/bench_host payload.xn27 20000
 
-      - name: Note QEMU/OVMF availability
+  qemu-uefi-boot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout xeno-kernel
+        uses: actions/checkout@v5
+        with:
+          path: xeno-kernel
+
+      - name: Checkout bahira/xeno (for core/xeno_core.h)
+        uses: actions/checkout@v5
+        with:
+          repository: bahira/xeno
+          ref: main
+          path: xeno
+          sparse-checkout: |
+            core/xeno_core.h
+
+      - name: Install nasm, mingw-w64, qemu-system-x86, ovmf
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends nasm mingw-w64 qemu-system-x86 ovmf
+
+      - name: Rebuild kernel_xeno.efi and boot in QEMU/OVMF
         working-directory: xeno-kernel
         run: |
-          if command -v nasm >/dev/null 2>&1 && command -v qemu-system-x86_64 >/dev/null 2>&1; then
-            echo "nasm and qemu-system-x86_64 detected (full UEFI image rebuild/boot supported locally)."
-          else
-            echo "::notice::nasm/qemu-system-x86_64 not preinstalled; UEFI boot verification skipped in this host-build job."
-          fi
+          bash build_xeno_kernel.sh
+          ESP=/tmp/xeno_esp
+          rm -rf "$ESP" /tmp/OVMF_VARS.fd /tmp/qemu_serial.log
+          mkdir -p "$ESP/EFI/BOOT"
+          cp kernel_xeno.efi "$ESP/EFI/BOOT/BOOTX64.EFI"
+          OVMF_CODE=$(ls /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_CODE.fd 2>/dev/null | head -n1)
+          OVMF_VARS=$(ls /usr/share/OVMF/OVMF_VARS_4M.fd /usr/share/OVMF/OVMF_VARS.fd 2>/dev/null | head -n1)
+          cp "$OVMF_VARS" /tmp/OVMF_VARS.fd
+          set +e
+          timeout 45 qemu-system-x86_64 \
+            -machine q35 -m 256 -cpu max \
+            -drive if=pflash,format=raw,readonly=on,file="$OVMF_CODE" \
+            -drive if=pflash,format=raw,file=/tmp/OVMF_VARS.fd \
+            -drive format=raw,file=fat:rw:"$ESP" \
+            -device isa-debug-exit,iobase=0x501,iosize=0x04 \
+            -no-reboot -net none -nographic -serial mon:stdio > /tmp/qemu_serial.log 2>&1
+          rc=$?
+          set -e
+          cat /tmp/qemu_serial.log | tr -d '\r'
+          echo "QEMU exit code: $rc"
+          test "$rc" -eq 3
+          grep -q "XENO: decoded 00000000000006f4 bytes, expected 00000000000006f4" /tmp/qemu_serial.log
+          grep -q "XENO: MATCH bit-exact with the original" /tmp/qemu_serial.log
+          grep -q "eager: 1048576 bytes, .* bad=0" /tmp/qemu_serial.log
+          grep -q "lazy : 1572864 bytes .* bad=0" /tmp/qemu_serial.log
