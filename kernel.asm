@@ -54,7 +54,6 @@ entry:
     call vga_init
     lea r9, [rel msg_alive]
     call serial_puts
-    sti
 %ifdef XENO_C
     extern xeno_run
     sub rsp, 40
@@ -63,6 +62,8 @@ entry:
     mov dx, 0x501
     mov al, 1
     out dx, al
+%else
+    sti
 %endif
 .loop:
     hlt
