@@ -1,4 +1,25 @@
-# XENO kernel
+<div align="center">
+
+# `xeno-kernel`
+
+**Bare-Metal UEFI x86-64 Microkernel Decoding `XENO` Containers Directly**
+
+[![CI](https://github.com/bahira/xeno-kernel/actions/workflows/ci.yml/badge.svg)](https://github.com/bahira/xeno-kernel/actions/workflows/ci.yml)
+[![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-Live%20Site-1f6feb?logo=github)](https://bahira.github.io/xeno-kernel/)
+[![Host Bench](https://img.shields.io/badge/bench__host-59.4%20MiB%2Fs-3fb950.svg)](#verified-host-benchmarks-2026-12-21)
+[![Freestanding](https://img.shields.io/badge/xeno__k.c-0%20warnings-6366f1.svg)](#verified-host-benchmarks-2026-12-21)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](#license)
+
+**[Live Boot Pipeline & Telemetry](https://bahira.github.io/xeno-kernel/)** · **[PR #1 (`83d6ed9`)](https://github.com/bahira/xeno-kernel/pull/1)**
+
+</div>
+
+```mermaid
+flowchart LR
+  UEFI["UEFI Entry<br/>(BOOTX64.EFI)"] --> Asm["kernel.asm<br/>ExitBootServices + New CR3"]
+  Asm --> K["xeno_k.c<br/>bench=1 before sti (race fix)"]
+  K --> Core["core/xeno_core.h<br/>64x16 KiB eager & lazy (bad=0)"]
+```
 
 **A bare-metal x86-64 kernel that runs the XENO codec.** It takes over from
 UEFI (`ExitBootServices`), owns its GDT/IDT, page tables, PIC/PIT and keyboard,
@@ -130,6 +151,27 @@ Additional hardening applied on `fix/bounds-and-sti-order`:
 Note: the committed `kernel_xeno.efi` (1,319,114 B) is the previously built PE32+
 image from `build_xeno_kernel.ps1` (`nasm -f win64`, MinGW `gcc`/`ld`); it has not
 been rebuilt on Linux hosts lacking `nasm`, MinGW `ld`, and QEMU+OVMF.
+
+## Verified Host Benchmarks (2026-12-21)
+
+Merged in [PR #1](https://github.com/bahira/xeno-kernel/pull/1) (`83d6ed9`, host CI green):
+- `xeno_k.c` freestanding compile (`-ffreestanding -fno-stack-protector -fno-builtin`): **`0` warnings, exit `0`**.
+- `bench_host` (7 runs, Xeon 2.0 GHz): median **`28 588 ns/decode` (`59.4 MiB/s`)**, range `16 121–42 197 ns`.
+- Hardened bump `malloc()` (`1 MiB` arena, overflow/bounds checked) and `xeno_chunks()` (`uintptr_t` bounds validation).
+- Real PIT timer race fixed in `kernel.asm` (`sti` deferred until `xeno_run()` sets `bench = 1`).
+
+## XENO Ecosystem
+
+| Repository | Role | Live GitHub Pages |
+| :--- | :--- | :--- |
+| **[`bahira/bahira.github.io`](https://github.com/bahira/bahira.github.io)** | Ecosystem Observatory Hub & Top 10 `M1`–`M10` Portal | **[bahira.github.io](https://bahira.github.io/)** |
+| **[`bahira/xeno`](https://github.com/bahira/xeno)** | Lossless `BF16` codec, `XPv4-ADAPTIVE`, `XENO-PTE`, `XENO-LAZARUS`, CUDA `sm_75+`, Lean 4 | **[bahira.github.io/xeno](https://bahira.github.io/xeno/)** |
+| **[`bahira/xeno-lang`](https://github.com/bahira/xeno-lang)** | `XL` v1.4.2 AI-native language → C99 / AVX-512 `vpternlogd` / CUDA `lop3` / WGSL | **[bahira.github.io/xeno-lang](https://bahira.github.io/xeno-lang/)** |
+| **[`bahira/xeno-osfs`](https://github.com/bahira/xeno-osfs)** | Transparent compressed VFS (`LD_PRELOAD` / Win32 IAT), `XENO-PTE`, `XENO-LAZARUS`, `XVM` | **[bahira.github.io/xeno-osfs](https://bahira.github.io/xeno-osfs/)** |
+| **[`bahira/SpearVM`](https://github.com/bahira/SpearVM)** | CPU SIMD math, `SPUR-64` & `SPUR-TERNLOG` W^X JIT, `SPUR-KAN`, `XPv4` | **[bahira.github.io/SpearVM](https://bahira.github.io/SpearVM/)** |
+| **[`bahira/xeno-browser`](https://github.com/bahira/xeno-browser)** | Auto-hybrid browser, `PDF-SHIELD`, `GSUB-SHIELD`, `XMVP`, `H264-BIPRED-CNN` | **[bahira.github.io/xeno-browser](https://bahira.github.io/xeno-browser/)** |
+| **[`bahira/kernel-forge`](https://github.com/bahira/kernel-forge)** | Certified minimax kernels (Bernstein + exact rational) & `KILO-PDF` `/FunctionType 4` | **[bahira.github.io/kernel-forge](https://bahira.github.io/kernel-forge/)** |
+| **[`bahira/xeno-kernel`](https://github.com/bahira/xeno-kernel)** | Bare-metal UEFI x86-64 microkernel decoding `XENO` containers (`xeno_core.h`) | **[bahira.github.io/xeno-kernel](https://bahira.github.io/xeno-kernel/)** |
 
 ## License
 
