@@ -166,12 +166,12 @@ Merged in [PR #1](https://github.com/bahira/xeno-kernel/pull/1) (`83d6ed9`, host
 | :--- | :--- | :--- |
 | **[`bahira/bahira.github.io`](https://github.com/bahira/bahira.github.io)** | Ecosystem Observatory Hub & Top 10 `M1`–`M10` Portal | **[bahira.github.io](https://bahira.github.io/)** |
 | **[`bahira/xeno`](https://github.com/bahira/xeno)** | Lossless `BF16` codec, `XPv4-ADAPTIVE`, `XENO-PTE`, `XENO-LAZARUS`, CUDA `sm_75+`, Lean 4 | **[bahira.github.io/xeno](https://bahira.github.io/xeno/)** |
-| **[`bahira/xeno-lang`](https://github.com/bahira/xeno-lang)** | `XL` v1.4.2 AI-native language → C99 / AVX-512 `vpternlogd` / CUDA `lop3` / WGSL | **[bahira.github.io/xeno-lang](https://bahira.github.io/xeno-lang/)** |
+| **[`bahira/xeno-lang`](https://github.com/bahira/xeno-lang)** | `XL` v1.6.0 AI-native language → C99 / AVX-512 `vpternlogd` / CUDA `lop3` / WGSL | **[bahira.github.io/xeno-lang](https://bahira.github.io/xeno-lang/)** |
 | **[`bahira/xeno-osfs`](https://github.com/bahira/xeno-osfs)** | Transparent compressed VFS (`LD_PRELOAD` / Win32 IAT), `XENO-PTE`, `XENO-LAZARUS`, `XVM` | **[bahira.github.io/xeno-osfs](https://bahira.github.io/xeno-osfs/)** |
 | **[`bahira/SpearVM`](https://github.com/bahira/SpearVM)** | CPU SIMD math, `SPUR-64` & `SPUR-TERNLOG` W^X JIT, `SPUR-KAN`, `XPv4` | **[bahira.github.io/SpearVM](https://bahira.github.io/SpearVM/)** |
 | **[`bahira/xeno-browser`](https://github.com/bahira/xeno-browser)** | Auto-hybrid browser, `PDF-SHIELD`, `GSUB-SHIELD`, `XMVP`, `H264-BIPRED-CNN` | **[bahira.github.io/xeno-browser](https://bahira.github.io/xeno-browser/)** |
 | **[`bahira/kernel-forge`](https://github.com/bahira/kernel-forge)** | Certified minimax kernels (Bernstein + exact rational) & `KILO-PDF` `/FunctionType 4` | **[bahira.github.io/kernel-forge](https://bahira.github.io/kernel-forge/)** |
-| **[`bahira/xeno-kernel`](https://github.com/bahira/xeno-kernel)** | Bare-metal UEFI x86-64 microkernel decoding `XENO` containers (`xeno_core.h`) | **[bahira.github.io/xeno-kernel](https://bahira.github.io/xeno-kernel/)** |
+| **[`bahira/xeno-kernel`](https://github.com/bahira/xeno-kernel)** | Bare-metal UEFI x86-64 microkernel decoding `XENO` containers (`xeno_core.h`) + `XENO-BARE-BRAIN` (`B11`+`B12`) | **[bahira.github.io/xeno-kernel](https://bahira.github.io/xeno-kernel/)** |
 
 ## License
 
@@ -192,4 +192,6 @@ Rebuilt **`kernel_xeno.efi`** (`1 315 620 B`, SHA-256 `a8993201f53f3475d07790ead
 Self-contained freestanding header [`bare_brain_qt.h`](bare_brain_qt.h) wired into [`xeno_k.c`](xeno_k.c) (`xeno_bare_brain()`), executing directly inside Ring-0 UEFI with **zero OS, zero libc, zero `libm`, zero `malloc`, and zero `long double`** (all contexts/matrices in static BSS, reusing the existing `1 MiB` `arena` as scratch):
 - **`B11 QUANTUM-THERMO-EBM` (`NQ=16`, `SEED=0x243F6A8885A308D3`, `beta=2.0`, `eps=0.01`):** `arg=47236`, `e_gs=-11.874159`, `519` nodes, **`99.90%` pruned**, `width=0.009985 <= 0.01`, `target_met=1`, `cert=1`, `hit=1`, `bracket_ok=1`, `bound_viol=0`.
 - **`B12 OMEGA-BOLTZMANN` (`64` exact zero-MCMC i.i.d. samples):** **`64` samples in `65` trials (`98.46%` acceptance)**, `18` ground-state hits.
-- CI (`qemu-uefi-boot`) rebuilds `kernel_xeno.efi`, boots headless in QEMU/OVMF, and strictly asserts both `XENO-BARE-BRAIN:` serial lines alongside all existing `XENO:` decode/chunk checks.
+- CI (`qemu-uefi-boot`, run [`51487399952`](https://github.com/bahira/xeno-kernel/actions/runs/51487399952) / job `159114540180`, exit code `3`) rebuilds `kernel_xeno.efi`, boots headless in QEMU/OVMF, and strictly asserts both verbatim serial lines alongside all existing `XENO:` decode/chunk checks:
+  - `XENO-BARE-BRAIN: B11 Ising NQ=16 arg=47236 hit=1 bracket_ok=1 target_met=1 bound_viol=0 pruned=99.90%`
+  - `XENO-BARE-BRAIN: B12 OMEGA-BOLTZMANN samples=64 trials=65 acc=98.46% PASS`
