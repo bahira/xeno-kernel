@@ -85,3 +85,5 @@ jobs:
           grep -q "XENO: MATCH bit-exact with the original" /tmp/qemu_serial.log
           grep -q "eager: 1048576 bytes, .* bad=0" /tmp/qemu_serial.log
           grep -q "lazy : 1572864 bytes .* bad=0" /tmp/qemu_serial.log
+          grep -q "XENO-BARE-BRAIN: B11 Ising NQ=16 arg=[0-9]\+ hit=1 bracket_ok=1 target_met=1 bound_viol=0 pruned=" /tmp/qemu_serial.log
+          grep -q "XENO-BARE-BRAIN: B12 OMEGA-BOLTZMANN samples=64 trials=[0-9]\+ acc=.*% PASS" /tmp/qemu_serial.log

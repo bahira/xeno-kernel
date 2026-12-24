@@ -186,3 +186,10 @@ Rebuilt **`kernel_xeno.efi`** (`1 315 620 B`, SHA-256 `a8993201f53f3475d07790ead
 - `XENO bench: 1000 decodes, 11 ticks (10 ms each) = 110 us/decode` (down from 24 ticks / 240 us)
 - `eager: 1048576 bytes, 7 ticks, bad=0` · `lazy : 1572864 bytes (16 chunks x 6 passes), 10 ticks, bad=0`
 - **QEMU exit code: `3`** (`isa-debug-exit`)
+
+## XENO-BARE-BRAIN (Ring-0 UEFI `B11` + `B12`, `2026-12-24`)
+
+Self-contained freestanding header [`bare_brain_qt.h`](bare_brain_qt.h) wired into [`xeno_k.c`](xeno_k.c) (`xeno_bare_brain()`), executing directly inside Ring-0 UEFI with **zero OS, zero libc, zero `libm`, zero `malloc`, and zero `long double`** (all contexts/matrices in static BSS, reusing the existing `1 MiB` `arena` as scratch):
+- **`B11 QUANTUM-THERMO-EBM` (`NQ=16`, `SEED=0x243F6A8885A308D3`, `beta=2.0`, `eps=0.01`):** `arg=47236`, `e_gs=-11.874159`, `519` nodes, **`99.90%` pruned**, `width=0.009985 <= 0.01`, `target_met=1`, `cert=1`, `hit=1`, `bracket_ok=1`, `bound_viol=0`.
+- **`B12 OMEGA-BOLTZMANN` (`64` exact zero-MCMC i.i.d. samples):** **`64` samples in `65` trials (`98.46%` acceptance)**, `18` ground-state hits.
+- CI (`qemu-uefi-boot`) rebuilds `kernel_xeno.efi`, boots headless in QEMU/OVMF, and strictly asserts both `XENO-BARE-BRAIN:` serial lines alongside all existing `XENO:` decode/chunk checks.

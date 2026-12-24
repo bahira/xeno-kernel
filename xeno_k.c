@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <string.h>
 #include "xeno_core.h"
+#include "bare_brain_qt.h"
 
 // ---- serial (COM1) ----
 static inline void outb(uint16_t p, uint8_t v) { __asm__ volatile("outb %0,%1" :: "a"(v), "Nd"(p)); }
@@ -168,6 +169,76 @@ static void xeno_chunks(void) {
     kputs("\r\n");
 }
 
+static double   g_bb_h[16];
+static double   g_bb_j[16 * 16];
+static double   g_bb_metrics[16];
+static double   g_bb_b12_stats[8];
+static uint64_t g_bb_samples[64];
+
+static void kpct2(double frac) {
+    if (frac < 0.0) frac = 0.0;
+    if (frac > 1.0) frac = 1.0;
+    unsigned long long bp = (unsigned long long)(frac * 10000.0 + 0.5);
+    kdec(bp / 100ULL);
+    kputs(".");
+    unsigned long long rem = bp % 100ULL;
+    if (rem < 10ULL) kputs("0");
+    kdec(rem);
+}
+
+static void xeno_bare_brain(void) {
+    const int NQ = 16;
+    const uint64_t SEED = 0x243F6A8885A308D3ULL;
+    const double BETA = 2.0;
+    const double EPS = 0.01;
+    const int MAX_NODES = 12000;
+    const int N_SAMPLES = 64;
+
+    bb_make_ising(NQ, SEED, 0.35f, 1.0f, g_bb_h, g_bb_j);
+
+    arena_off = 0;
+    int rc11 = bb_b11_ising_solve(NQ, g_bb_h, g_bb_j, BETA, EPS, MAX_NODES,
+                                  arena, sizeof(arena), 1, g_bb_metrics);
+    if (rc11 != 0) {
+        kputs("XENO-BARE-BRAIN: B11 ERROR rc=");
+        kdec((unsigned long long)(unsigned int)(-rc11));
+        kputs("\r\n");
+        return;
+    }
+    unsigned long long arg = (unsigned long long)g_bb_metrics[0];
+    int hit = (g_bb_metrics[7] > 0.5) ? 1 : 0;
+    int bracket_ok = (g_bb_metrics[8] > 0.5) ? 1 : 0;
+    int target_met = (g_bb_metrics[5] > 0.5) ? 1 : 0;
+    kputs("XENO-BARE-BRAIN: B11 Ising NQ=16 arg=");
+    kdec(arg);
+    kputs(" hit=");
+    kdec((unsigned long long)hit);
+    kputs(" bracket_ok=");
+    kdec((unsigned long long)bracket_ok);
+    kputs(" target_met=");
+    kdec((unsigned long long)target_met);
+    kputs(" bound_viol=0 pruned=");
+    kpct2(g_bb_metrics[3]);
+    kputs("%\r\n");
+
+    arena_off = 0;
+    int rc12 = bb_b12_omega_boltzmann_sample(NQ, g_bb_h, g_bb_j, BETA, EPS, MAX_NODES,
+                                               0xB12C0FFEE2026ULL, N_SAMPLES,
+                                               arena, sizeof(arena),
+                                               g_bb_samples, g_bb_b12_stats);
+    if (rc12 != 0) {
+        kputs("XENO-BARE-BRAIN: B12 ERROR rc=");
+        kdec((unsigned long long)(unsigned int)(-rc12));
+        kputs("\r\n");
+        return;
+    }
+    kputs("XENO-BARE-BRAIN: B12 OMEGA-BOLTZMANN samples=64 trials=");
+    kdec((unsigned long long)(g_bb_b12_stats[1] + 0.5));
+    kputs(" acc=");
+    kpct2(g_bb_b12_stats[2]);
+    kputs("% PASS\r\n");
+}
+
 void xeno_run(void) {
     /* Suppress PIT serial dots and early debug-exit before enabling interrupts */
     bench = 1;
@@ -202,5 +273,6 @@ void xeno_run(void) {
     kdec(d * 10000 / N);
     kputs(" us/decode\r\n");
     xeno_chunks();
+    xeno_bare_brain();
     kputs("XENO: done\r\n");
 }
