@@ -1,0 +1,44 @@
+name: bench
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run bare_brain_qt.h parity & benchmark (O3 + ASan/UBSan)
+        run: |
+          gcc -std=c99 -O3 -Wall -Wextra -Werror bench_bare_brain_host.c -lm -o /tmp/bench_bb
+          /tmp/bench_bb > xeno-kernel-bench.json
+          cat xeno-kernel-bench.json
+          gcc -std=c99 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer bench_bare_brain_host.c -lm -o /tmp/bench_bb_san
+          /tmp/bench_bb_san > /dev/null
+      - name: Publish summary
+        run: |
+          python3 - <<'PY'
+          import json, os
+          d = json.loads(open("xeno-kernel-bench.json").read())
+          md = [
+              "### `xeno-kernel` CI Benchmark (Ring-0 UEFI `bare_brain_qt.h` `B11` + `B12` vs `libm`/Oracle)",
+              "",
+              "| Metric | Value |",
+              "| :--- | ---: |",
+              f"| `bb_exp` / `bb_log` / `bb_sqrt` max rel err | `{d['math_exp_rel']:.2e}` / `{d['math_log_rel']:.2e}` / `{d['math_sqrt_rel']:.2e}` |",
+              f"| `B11` `NQ=14` hit / bracket_ok / pruned | `{d['b11_nq14_hit']:.0f}` / `{d['b11_nq14_bracket_ok']:.0f}` / `{d['b11_nq14_pruned']*100:.2f}%` (`{d['b11_nq14_ms']:.2f} ms`) |",
+              f"| `B11` `NQ=16` hit / bracket_ok / pruned | `{d['b11_nq16_hit']:.0f}` / `{d['b11_nq16_bracket_ok']:.0f}` / `{d['b11_nq16_pruned']*100:.2f}%` (`{d['b11_nq16_ms']:.2f} ms`) |",
+              f"| `B12` `OMEGA-BOLTZMANN` (256 draws) | accept=`{d['b12_accept_rate']*100:.2f}%` (`{d['b12_ms']:.2f} ms`) |",
+          ]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write("\n".join(md) + "\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xeno-kernel-bench
+          path: xeno-kernel-bench.json
