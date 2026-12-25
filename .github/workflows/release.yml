@@ -1,0 +1,44 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile & verify Bare-Brain Ring-0 host harness
+        run: |
+          gcc -std=c99 -O3 -Wall -Wextra -Werror bench_bare_brain_host.c -lm -o /tmp/xkernel_b
+          /tmp/xkernel_b > /tmp/xkernel_out.json
+          cat /tmp/xkernel_out.json
+          python3 - <<'PY'
+          import json
+          d = json.load(open("/tmp/xkernel_out.json"))
+          assert d["ok"] == 1, d
+          print("xeno-kernel release gate PASS")
+          PY
+      - name: Package source archive & SHA256SUMS
+        run: |
+          mkdir -p dist
+          TAG="${GITHUB_REF_NAME:-main}"
+          git archive --format=tar.gz --prefix=xeno-kernel/ HEAD -o "dist/xeno-kernel-${TAG}.tar.gz"
+          cp /tmp/xkernel_out.json dist/bench_ci.json
+          (cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xeno-kernel-dist
+          path: dist/
+      - name: Publish GitHub Release on tag push
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/* --generate-notes --verify-tag
